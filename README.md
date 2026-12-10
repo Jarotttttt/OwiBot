@@ -1,46 +1,46 @@
 # OwiBot
 
-Ekosistem Autonomous AI Agent modular untuk kontrol workspace, otomasi tugas, dan eksekusi coding melalui Telegram. Menggunakan arsitektur agen berbasis lifecycle (understand, plan, execute, verify, recover, finalize), memori dua lapis (curated notes dan SQLite FTS5 session search), skills dengan progressive disclosure, delegasi subagent terisolasi, integrasi protokol MCP (Model Context Protocol), keamanan berlapis, serta penelusuran audit otomatis.
+Modular autonomous AI agent ecosystem for workspace control, task automation, and coding execution via Telegram. Built around a 6-phase lifecycle architecture (`understand`, `plan`, `execute`, `verify`, `recover`, `finalize`), two-tier memory (curated notes + SQLite FTS5 session search), progressive-disclosure skills, isolated subagent delegation, Model Context Protocol (MCP) integration, layered security hardening, and structured observability.
 
-## Arsitektur & Siklus Agen
+## Agent Lifecycle Architecture
 
-Setiap permintaan pengguna diproses melalui 6 fase lifecycle terkontrol:
+Every user request is processed through six controlled lifecycle phases:
 
-1. **Understand**: Memeriksa konteks instruksi, memori jangka panjang, profil pengguna, dan riwayat obrolan relevan.
-2. **Plan**: Menyusun strategi eksekusi untuk tugas multi-langkah sebelum mengeksekusi aksi.
-3. **Execute**: Memanggil tools lokal, subagent, atau tool eksternal dari server MCP.
-4. **Verify**: Mengevaluasi luaran tool secara deterministik (memeriksa kode keluar, error runtime, atau file hasil).
-5. **Recover**: Menyuntikkan panduan perbaikan mandiri (*self-verification nudge*) dan mencoba strategi alternatif jika eksekusi tool mengalami kendala (dibatasi hingga 3 percobaan).
-6. **Finalize**: Menyimpan percakapan ke riwayat FTS5, mencatat telemetri latensi/token, dan mengirimkan ringkasan hasil ke Telegram.
+1. **Understand:** Gathers instruction context, long-term memory, user profile, and relevant past conversation history.
+2. **Plan:** Formulates an execution strategy for multi-step tasks before taking action.
+3. **Execute:** Invokes local tools, isolated subagents, or external MCP server tools.
+4. **Verify:** Deterministically evaluates tool outputs (exit codes, runtime errors, generated files).
+5. **Recover:** Injects self-verification nudges and tries alternative strategies when tool calls fail (up to 3 attempts).
+6. **Finalize:** Persists the turn into SQLite FTS5 history, records latency/token telemetry, and delivers the final summary to Telegram.
 
-## Komponen Sistem
+## Core Components
 
-- **Layered Memory**:
-  - *Lapis 1 (Curated Long-Term)*: `MEMORY.md` (aturan & catatan lingkungan) dan `USER.md` (profil pengguna) dengan batas karakter dan perlindungan deduplikasi.
-  - *Lapis 2 (Session Search)*: Indeks pencarian teks penuh SQLite FTS5 (BM25 ranking) untuk mencari riwayat percakapan lampau lintas tanggal via `session_search`.
-- **Skills Engine (Progressive Disclosure)**:
-  - *Level 0*: Ringkasan nama dan deskripsi di system prompt untuk menghemat token.
-  - *Level 1*: Konten instruksi `SKILL.md` lengkap dibuka on-demand via `skill_view`.
-  - *Level 2*: Dokumen dan berkas referensi pendukung di folder `references/`.
-  - *Manajemen Mandiri*: Agent dapat membuat, memperbarui (*patch*), atau menghapus skill via `skill_manage`.
-- **Controlled Subagents**: Tool `delegate_task` mendelegasikan pekerjaan ke agen anak dengan riwayat terisolasi, batas langkah mandiri, dan batas kedalaman rekursi maksimal 1 lapis.
-- **Model Context Protocol (MCP)**: Klien stdio terintegrasi untuk menghubungkan tools pihak ketiga dari server MCP eksternal.
-- **Model Router & Resilience**: Abstraksi provider LLM dengan retry eksponensial otomatis pada error transien (HTTP 429, 5xx) dan pelacakan penggunaan token per turn.
-- **Security Hardening**:
-  - `PathGuard`: Mencegah path traversal (escape `../`, symlink attacks, null bytes).
-  - `CommandGuard`: Memvalidasi perintah shell dan memblokir binary berbahaya.
-  - `SecretRedactor`: Sensor otomatis untuk API key, bot token Telegram, dan bearer token di log dan output tool.
-  - `Secret Scanner`: Uji otomatis untuk memastikan tidak ada kredensial yang ter-commit ke repository.
-- **Observability**: `AgentTracer` dan `TurnTelemetry` untuk pemantauan durasi eksekusi, frekuensi pemanggilan tool, dan log terpusat `~/.owibot/owibot.log`.
+- **Layered Memory:**
+  - *Tier 1 (Curated Long-Term):* `MEMORY.md` (rules and environment notes) and `USER.md` (user profile) with character limits and deduplication guards.
+  - *Tier 2 (Session Search):* SQLite FTS5 full-text search index (BM25 ranking) accessible via `session_search`.
+- **Skills Engine (Progressive Disclosure):**
+  - *Level 0:* Name and summary index injected into the system prompt to save tokens.
+  - *Level 1:* Full `SKILL.md` loaded on demand via `skill_view`.
+  - *Level 2:* Supporting reference documents under `references/`.
+  - *Self-Management:* Create, patch, or delete skills via `skill_manage`.
+- **Controlled Subagents:** `delegate_task` spawns isolated child agents with independent history, step limits, and a maximum recursion depth of 1.
+- **Model Context Protocol (MCP):** Built-in stdio client connecting external MCP tool servers.
+- **Model Router & Resilience:** Provider abstraction with exponential backoff retries on transient errors (`HTTP 429`, `5xx`) and per-turn token tracking.
+- **Security Hardening:**
+  - `PathGuard`: Blocks path traversal (`../` escapes, symlink escapes, null bytes).
+  - `CommandGuard`: Validates shell commands and blocks dangerous binaries.
+  - `SecretRedactor`: Automatically masks API keys, Telegram bot tokens, and bearer tokens in logs and tool output.
+  - `Secret Scanner`: Automated tests ensuring credentials are never committed to the repository.
+- **Observability:** `AgentTracer` and `TurnTelemetry` for execution timing, tool call metrics, and centralized logs at `~/.owibot/owibot.log`.
 
-## Kebutuhan
+## Requirements
 
 - Python 3.9+
-- Token bot dari [@BotFather](https://t.me/BotFather)
-- User ID Telegram dari [@userinfobot](https://t.me/userinfobot)
-- Endpoint LLM (OpenAI, OpenRouter, Ollama, LM Studio, atau Codex CLI)
+- Telegram bot token from [@BotFather](https://t.me/BotFather)
+- Telegram user ID from [@userinfobot](https://t.me/userinfobot)
+- LLM API endpoint (OpenAI, OpenRouter, Ollama, LM Studio, or Codex CLI)
 
-## Instalasi
+## Installation
 
 ```bash
 git clone https://github.com/Jarotttttt/OwiBot.git
@@ -50,13 +50,13 @@ pip install -e .
 
 ## Setup
 
-Jalankan wizard konfigurasi interaktif:
+Run the interactive setup wizard:
 
 ```bash
 owibot setup
 ```
 
-Atau setup langsung lewat flag tanpa prompt interaktif:
+Or configure non-interactively with CLI flags:
 
 ```bash
 owibot setup \
@@ -68,17 +68,17 @@ owibot setup \
   --yes
 ```
 
-Konfigurasi disimpan di `~/.owibot/config.json`.
+Configuration is stored at `~/.owibot/config.json`.
 
-## Menjalankan Bot
+## Running the Bot
 
-Jalankan gateway di background:
+Start the background gateway:
 
 ```bash
 owibot gateway
 ```
 
-Cek log audit dan telemetri:
+Monitor audit and telemetry logs:
 
 ```bash
 # Windows PowerShell
@@ -88,66 +88,61 @@ Get-Content ~/.owibot/gateway.log -Tail 20 -Wait
 tail -f ~/.owibot/gateway.log
 ```
 
-Menghentikan gateway:
+Stop or run in foreground:
 
 ```bash
 owibot gateway --stop
-```
-
-Menjalankan di foreground:
-
-```bash
 owibot gateway --fg
 ```
 
-Autostart saat login Windows (tanpa perlu hak akses administrator):
+Windows login autostart (no administrator rights required):
 
 ```bash
-owibot service install     # pasang shortcut di Startup
-owibot service status      # cek status
-owibot service uninstall   # copot autostart
+owibot service install     # add Startup shortcut
+owibot service status      # check status
+owibot service uninstall   # remove autostart
 ```
 
-Diagnosa sistem, model, dan konfigurasi:
+Run diagnostics for environment, model, and configuration:
 
 ```bash
 owibot doctor
 ```
 
-## Penggunaan di Telegram
+## Telegram Usage
 
-Kirim pesan langsung ke bot. Akses dibatasi ketat hanya untuk user yang terdaftar di allowlist.
+Send messages directly to your bot. Access is strictly restricted to user IDs listed in the allowlist.
 
-- **Rich Formatting**: Format Markdown otomatis dengan fallback aman ke plain text jika tag model tidak seimbang.
-- **Tombol Aksi Cepat**: `[ 🔄 Chat Baru ]`, `[ 📊 Status ]`, dan `[ ❓ Bantuan ]`.
-- **Live Progress**: Status fase kerja agen (menganalisis, menjalankan tool, memverifikasi hasil) ditampilkan secara dinamis.
+- **Rich Formatting:** Automatic Markdown formatting with safe plain-text fallback when model tags are unbalanced.
+- **Quick Action Buttons:** `[ 🔄 Chat Baru ]`, `[ 📊 Status ]`, and `[ ❓ Bantuan ]`.
+- **Live Progress:** Real-time status updates showing active agent phases.
 
-### Perintah Tersedia
+### Available Commands
 
-- `/start` - Panduan awal dan menu tombol interaktif
-- `/new` - Reset konteks percakapan aktif
-- `/help` - Daftar perintah bantuan
+- `/start` — Initial guide and interactive button menu
+- `/new` — Reset active conversation context
+- `/help` — Command reference
 
-### Tools Bawaan
+### Built-in Tools
 
-| Tool | Deskripsi |
-|---|---|
-| `read_file` | Membaca isi file di workspace |
-| `write_file` | Menulis atau membuat file di workspace |
-| `list_dir` | Melihat daftar file dan direktori |
-| `exec` | Menjalankan perintah terminal (dengan validasi CommandGuard) |
-| `web_fetch` | Mengambil konten teks dari URL |
-| `update_memory` | Memperbarui catatan jangka panjang di `MEMORY.md` |
-| `session_search` | Pencarian teks penuh SQLite FTS5 ke riwayat obrolan |
-| `skill_view` | Membaca dokumen skill secara on-demand (*progressive disclosure*) |
-| `skill_manage` | Membuat, memperbarui (*patch*), atau menghapus skill |
-| `delegate_task` | Menjalankan subtask mandiri melalui subagent |
-| `cron_job` | Menjadwalkan pengingat (`add`, `list`, `remove`) |
-| `mcp__*` | Tools eksternal yang terhubung melalui protokol MCP |
+| Tool | Description |
+| :--- | :--- |
+| `read_file` | Read file contents in the workspace |
+| `write_file` | Create or write files in the workspace |
+| `list_dir` | List directory files and folders |
+| `exec` | Execute terminal commands (validated by `CommandGuard`) |
+| `web_fetch` | Fetch text content from a URL |
+| `update_memory` | Update curated long-term notes in `MEMORY.md` |
+| `session_search` | SQLite FTS5 full-text search across conversation history |
+| `skill_view` | Read skill instructions on demand (*progressive disclosure*) |
+| `skill_manage` | Create, patch, or delete skills |
+| `delegate_task` | Run an isolated subtask via a subagent |
+| `cron_job` | Schedule reminders (`add`, `list`, `remove`) |
+| `mcp__*` | External tools connected through MCP servers |
 
-### Format Konfigurasi (`config.json`)
+### Configuration Format (`config.json`)
 
-Contoh file `~/.owibot/config.json` dengan dukungan server MCP:
+Example `~/.owibot/config.json` with MCP server integration:
 
 ```json
 {
@@ -169,29 +164,29 @@ Contoh file `~/.owibot/config.json` dengan dukungan server MCP:
 }
 ```
 
-## Struktur Proyek
+## Project Structure
 
 ```text
 owibot/
-├── agent/          # LifecycleEngine (understand, plan, execute, verify, recover, finalize), Memory, Skills, Tools
-├── channels/       # Gateway Telegram (long-polling, status, rich text, buttons)
+├── agent/          # LifecycleEngine, Memory, Skills, Tools
+├── channels/       # Telegram gateway (long-polling, status, rich text, buttons)
 ├── cli/            # Setup wizard, daemon manager, service installer, diagnostics
-├── mcp/            # Klien dan Manager Model Context Protocol (stdio)
-├── observability/  # AgentTracer, TurnTelemetry, Secret-redacting Logger
-├── prompts/        # Base instruction (AGENTS.md) dan MEMORY.md
-├── provider/       # ModelRouter, OpenAICompatible, Codex CLI, Token telemetry
-├── scheduler/      # CronStore untuk penjadwalan berkala
+├── mcp/            # Model Context Protocol stdio client and manager
+├── observability/  # AgentTracer, TurnTelemetry, secret-redacting logger
+├── prompts/        # Base instructions (AGENTS.md) and MEMORY.md
+├── provider/       # ModelRouter, OpenAICompatible, Codex CLI, token telemetry
+├── scheduler/      # CronStore for recurring schedules
 └── security/       # PathGuard, CommandGuard, SecretRedactor, SecretScanner
 ```
 
-## Pengujian
+## Testing
 
-Jalankan suite pengujian unit dan integrasi (51 tests):
+Run the unit and integration test suite:
 
 ```bash
 pytest
 ```
 
-## Lisensi
+## License
 
 MIT
